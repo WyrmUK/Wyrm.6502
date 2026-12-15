@@ -1,0 +1,10 @@
+mode: ContinuousDelivery
+assembly-versioning-scheme: MajorMinorPatch
+assembly-file-versioning-format: '{MajorMinorPatch}.{CommitsSinceVersionSource}'
+assembly-informational-format: '{MajorMinorPatch}.{CommitsSinceVersionSource}+{Sha}'
+branches:
+  main:
+    increment: Minor
+    is-release-branch: true
+  develop:
+    track-merge-target: true

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Wyrm.6502.UnitTests/Wyrm.6502.UnitTests.csproj" Id="9c84bf07-c26a-404a-a04f-2b0dd1131480" />
+  </Folder>
+  <Project Path="src\Wyrm.6502\Wyrm.6502.csproj" />
+</Solution>
