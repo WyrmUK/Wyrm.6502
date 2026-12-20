@@ -5,7 +5,7 @@ namespace Wyrm._6502.UnitTests;
 public class RomTests
 {
     [Fact]
-    public void Constructor_Sets_Relevant_Properties()
+    public void Constructor_Should_Set_Relevant_Properties()
     {
         Rom.AddressStart.ShouldBe(AddressStart);
         Rom.Size.ShouldBe((ushort)RomContents.Length);
