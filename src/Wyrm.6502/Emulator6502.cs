@@ -114,7 +114,7 @@ public partial class Emulator6502 : IEmulator6502, IRegisters
 
         if (!Interrupt &&
             (StatusRegister & (byte)StatusFlag.InterruptDisable) == 0 &&
-            _cycle == _opCode.Cycles.Length - 1 &&
+            _cycle == _opCode.Cycles.Length &&
             !_nmiLatch.Triggered)
         {
             _irqLatch.Triggered = true;
@@ -147,7 +147,7 @@ public partial class Emulator6502 : IEmulator6502, IRegisters
             }
             field = value;
         }
-    }
+    } = true;
 
     /// <inheritdoc/>
     public bool Interrupt { get; set; } = true;

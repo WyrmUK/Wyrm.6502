@@ -1606,9 +1606,190 @@ public class Emulator6502Tests
 
     #endregion
 
+    #region Control Signals
+
+    [Fact]
+    public void Trigger1_Should_Occur_Before_PC_Inc()
+    {
+        var pc = 0;
+        _emulator.Trigger1 += callback;
+        RunTest([(byte)OpCodeImplied.NOP], 1);
+        pc.ShouldBe(((IRegisters)_emulator).ProgramCounter - 1);
+
+        return;
+
+        void callback()
+        {
+            pc = ((IRegisters)_emulator).ProgramCounter;
+        }
+    }
+
+    [Fact]
+    public void Trigger2_Should_Occur_After_PC_Inc()
+    {
+        var pc = 0;
+        _emulator.Trigger2 += callback;
+        RunTest([(byte)OpCodeImplied.NOP], 1);
+
+        pc.ShouldBe(((IRegisters)_emulator).ProgramCounter);
+        return;
+
+        void callback()
+        {
+            pc = ((IRegisters)_emulator).ProgramCounter;
+        }
+    }
+
+    [Fact]
+    public void Reset_False_Should_Trigger_Reset()
+    {
+        RunTest([(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeNumber.LDX, 0xFF, (byte)OpCodeNumber.LDY, 0xFF, (byte)OpCodeImplied.PHA, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP], 12);
+        _emulator.Reset = false;
+        ContinueTest(9);
+
+        var registers = (IRegisters)_emulator;
+        registers.Accumulator.ShouldBe((byte)0);
+        registers.XRegister.ShouldBe((byte)0);
+        registers.YRegister.ShouldBe((byte)0);
+        registers.StackPointer.ShouldBe(InitialStackPointer);
+        registers.StatusRegister.ShouldBe(InitialStatus);
+        registers.ProgramCounter.ShouldBe(ResetAddress);
+    }
+
+    [Fact]
+    public void Reset_False_Should_Keep_Triggerring_Reset()
+    {
+        RunTest([(byte)OpCodeImplied.NOP], 1);
+        _emulator.Reset = false;
+        ContinueTest(17);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(ResetAddress);
+    }
+
+    [Fact]
+    public void Reset_True_Should_Allow_Continue()
+    {
+        RunTest([(byte)OpCodeImplied.NOP], 1);
+        _emulator.Reset = false;
+        ContinueTest(2);
+        _emulator.Reset = true;
+        ContinueTest(9);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe((ushort)(ResetAddress + 1));
+    }
+
+    // TODO: NonMaskableInterrupt
+
+    // TODO: Interrupt
+
+    [Fact]
+    public void Ready_False_Should_Cause_Reset_To_Replay()
+    {
+        RunTest([(byte)OpCodeImplied.NOP], 1);
+        _emulator.Reset = false;
+        _emulator.Ready = false;
+        ContinueTest(2);
+        _emulator.Reset = true;
+        ContinueTest(9);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(ResetAddress);
+    }
+
+    [Fact]
+    public void Ready_False_Should_Cause_Nmi_To_Replay()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.NOP], 1);
+        _emulator.NonMaskableInterrupt = false;
+        _emulator.Ready = false;
+        ContinueTest(2);
+        _emulator.NonMaskableInterrupt = true;
+        ContinueTest(9);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(NmiAddress);
+    }
+
+    [Fact]
+    public void Ready_False_Should_Cause_Irq_To_Replay()
+    {
+        RunTest([(byte)OpCodeImplied.CLI, (byte)OpCodeImplied.NOP], 1);
+        _emulator.Interrupt = false;
+        _emulator.Ready = false;
+        ContinueTest(2);
+        _emulator.Interrupt = true;
+        ContinueTest(8);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(IrqAddress);
+    }
+
+    [Theory]
+    [MemberData(nameof(ReadyData))]
+    public void Ready_False_Should_Cause_Read_To_Replay(byte[] code, int initialCycles, int readyCycles, ushort? programCounter, byte? stackPointer, byte? statusRegister, byte? accumulator, byte? ramValue)
+    {
+        RunTest(code, initialCycles);
+        _emulator.Ready = false;
+        ContinueTest(readyCycles);
+
+        var registers = (IRegisters)_emulator;
+        if (programCounter.HasValue)
+        {
+            registers.ProgramCounter.ShouldBe(programCounter.Value);
+        }
+        if (stackPointer.HasValue)
+        {
+            registers.StackPointer.ShouldBe(stackPointer.Value);
+        }
+        if (statusRegister.HasValue)
+        {
+            registers.StatusRegister.ShouldBe(statusRegister.Value);
+        }
+        if (accumulator.HasValue)
+        {
+            registers.Accumulator.ShouldBe(accumulator.Value);
+        }
+        if (ramValue.HasValue)
+        {
+            _ram[0].ShouldBe(ramValue.Value);
+        }
+    }
+
+    [Fact]
+    public void Synchronise_Should_Occur_Before_OpCode_Load()
+    {
+        var called = 0;
+        _emulator.Synchronise += callback;
+        RunTest([(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeNumber.LDX, 0xFF, (byte)OpCodeNumber.LDY, 0xFF], 6);
+
+        called.ShouldBe(3);
+        return;
+
+        void callback()
+        {
+            ++called;
+        }
+    }
+
+    [Fact]
+    public void SetOverflow_Should_Set_V()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.NOP], 2);
+        _emulator.SetOverflow();
+        ContinueTest(2);
+
+        var registers = (IRegisters)_emulator;
+        (registers.StatusRegister & (byte)StatusFlag.Overflow).ShouldBe((byte)StatusFlag.Overflow);
+    }
+
+    #endregion
+
     #region Test Data
 
     private const ushort ResetAddress = 0xF010;
+    private const ushort NmiAddress = 0xF120;
     private const ushort IrqAddress = 0xF110;
     private const byte InitialStackPointer = 0xFD;
 
@@ -1636,6 +1817,8 @@ public class Emulator6502Tests
     {
         return address switch
         {
+            0xFFFA => NmiAddress & 0xFF,
+            0xFFFB => NmiAddress >> 8,
             0xFFFC => ResetAddress & 0xFF,
             0xFFFD => ResetAddress >> 8,
             0xFFFE => IrqAddress & 0xFF,
@@ -1676,6 +1859,11 @@ public class Emulator6502Tests
         }
 
         _emulator.PerformCpuCycle();
+        ContinueTest(cycles);
+    }
+
+    private void ContinueTest(int cycles)
+    {
         while (cycles > 0)
         {
             _emulator.PerformCpuCycle();
@@ -3281,6 +3469,30 @@ public class Emulator6502Tests
         { [(byte)OpCodeNumber.LDY, 0x02, (byte)OpCodeImplied.SED, (byte)OpCodeNumber.LDA, 0x11, (byte)OpCodeZeroPageIndirectIndexedY.SBC, 32], 11, 0x98, InitialStatusWithDecimal | (byte)StatusFlag.Negative },
         { [(byte)OpCodeNumber.LDY, 0x02, (byte)OpCodeImplied.SED, (byte)OpCodeNumber.LDA, 0x32, (byte)OpCodeZeroPageIndirectIndexedY.SBC, 34], 11, 0x29, InitialStatusWithDecimal | (byte)StatusFlag.Carry },
         { [(byte)OpCodeNumber.LDY, 0x02, (byte)OpCodeImplied.SED, (byte)OpCodeNumber.LDA, 0x12, (byte)OpCodeImplied.SEC, (byte)OpCodeZeroPageIndirectIndexedY.SBC, 36], 13, 0x91, InitialStatusWithDecimal | (byte)StatusFlag.Negative }
+    };
+
+    #endregion
+
+    #region Test Data Control Signals
+
+    public static readonly TheoryData<byte[], int, int, ushort?, byte?, byte?, byte?, byte?> ReadyData = new()
+    {
+        { [(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.NOP], 1, 3, ResetAddress + 1, null, null, null, null },
+        { [(byte)OpCodeNumber.LDA, 0xA5, (byte)OpCodeImplied.PHA, (byte)OpCodeNumber.LDA, 0, (byte)OpCodeImplied.PLA], 7, 3, null, InitialStackPointer - 1, null, null, null },
+        { [(byte)OpCodeAbsolute.JSR, 0x14, 0xF0, (byte)OpCodeImplied.PHA, (byte)OpCodeImplied.RTS], 7, 8, null, InitialStackPointer, null, null, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeImplied.PHA, (byte)OpCodeImplied.RTI], 6, 5, null, InitialStackPointer, InitialStatus, null, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeAbsolute.AND, 0, 2], 3, 3, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeAbsoluteIndexedX.AND, 0, 2], 3, 4, null, null, null, 0x0F, null },
+        { [(byte)OpCodeAbsoluteIndexedX.INC, 0, 2], 1, 6, null, null, null, null, 0 },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeAbsoluteIndexedY.AND, 0, 2], 3, 4, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeNumber.LDY, 0x80, (byte)OpCodeAbsoluteIndexedY.AND, 0x80, 2, (byte)OpCodeAbsolute.STA, 0, 2], 6, 7, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeZeroPage.AND, 0], 3, 2, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeZeroPageIndirectIndexedY.AND, 0], 3, 5, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeZeroPageIndexedX.AND, 0], 3, 3, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeZeroPageIndexedXIndirect.AND, 0], 4, 4, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDX, 0x0F, (byte)OpCodeImplied.TXA, (byte)OpCodeZeroPageIndexedY.LDX, 0, (byte)OpCodeImplied.TAX], 5, 5, null, null, null, 0x0F, null },
+        { [(byte)OpCodeNumber.LDA, 0x0F, (byte)OpCodeZeroPageIndexedXIndirect.AND, 0], 5, 3, null, null, null, 0x0F, null },
+        { [(byte)OpCodeAbsoluteIndirect.JMP, 0, 2], 1, 4, ResetAddress + 3, null, null, null, null }
     };
 
     #endregion
