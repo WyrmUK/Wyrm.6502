@@ -4,6 +4,7 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="tests/Wyrm.6502.Klaus2m5.UnitTests/Wyrm.6502.Klaus2m5.UnitTests.csproj" Id="3d4794e0-ef7b-4199-9f9e-bf8f2e198b53" />
     <Project Path="tests/Wyrm.6502.UnitTests/Wyrm.6502.UnitTests.csproj" Id="9c84bf07-c26a-404a-a04f-2b0dd1131480" />
   </Folder>
   <Project Path="src\Wyrm.6502\Wyrm.6502.csproj" />
