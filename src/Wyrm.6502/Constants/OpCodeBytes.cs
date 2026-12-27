@@ -43,7 +43,6 @@ internal enum OpCodeNumber : byte
     AND = 41,
     EOR = 73,
     ADC = 105,
-    BIT = 137,
     LDY = 160,
     LDX = 162,
     LDA = 169,

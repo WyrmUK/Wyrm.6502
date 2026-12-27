@@ -127,11 +127,8 @@ public partial class Emulator6502
             case Cycle.ExorAccumulator:
                 Accumulator = SetNZFlags((byte)(Accumulator ^ _transfer));
                 break;
-            case Cycle.BitTest:
-                _transfer = BitTest((byte)(Accumulator & _transfer));
-                break;
             case Cycle.BitTestWithFlags:
-                _transfer = SetNZFlags(BitTest((byte)(Accumulator & _transfer)));
+                SetBitFlags(_transfer);
                 break;
             case Cycle.CmpAccumulator:
                 _transfer = SetNZFlags((byte)SetCFlag(Accumulator - _transfer, -1));
@@ -539,7 +536,7 @@ public partial class Emulator6502
         return value;
     }
 
-    private byte BitTest(byte value)
+    private byte SetBitFlags(byte value)
     {
         if ((value & (byte)StatusFlag.Overflow) != 0)
         {
@@ -548,6 +545,22 @@ public partial class Emulator6502
         else
         {
             StatusRegister &= OverflowMask;
+        }
+        if ((value & (byte)StatusFlag.Negative) != 0)
+        {
+            StatusRegister |= (byte)StatusFlag.Negative;
+        }
+        else
+        {
+            StatusRegister &= NegativeMask;
+        }
+        if ((value & Accumulator) == 0)
+        {
+            StatusRegister |= (byte)StatusFlag.Zero;
+        }
+        else
+        {
+            StatusRegister &= ZeroMask;
         }
         return value;
     }

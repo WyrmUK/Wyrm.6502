@@ -362,15 +362,6 @@ public class Emulator6502Tests
     }
 
     [Theory]
-    [MemberData(nameof(BitNumData))]
-    public void Bit_Num_Should_Bit_And_Set_NZ(byte[] code, int cycles, byte accumulator, byte statusRegister)
-    {
-        RunTest(code, cycles);
-
-        AccumulatorAndStatusRegisterShouldBe(accumulator, statusRegister);
-    }
-
-    [Theory]
     [MemberData(nameof(LdyNumData))]
     public void Ldy_Num_Should_Ldy_And_Set_NZ(byte[] code, int cycles, byte yRegister, byte statusRegister)
     {
@@ -2214,15 +2205,6 @@ public class Emulator6502Tests
         { [(byte)OpCodeImplied.SED, (byte)OpCodeNumber.LDA, 0x81, (byte)OpCodeNumber.ADC, 0x92], 6, 0x73, InitialStatusWithDecimal | (byte)StatusFlag.Overflow | (byte)StatusFlag.Carry }
     };
 
-    public static readonly TheoryData<byte[], int, byte, byte> BitNumData = new()
-    {
-        { [(byte)OpCodeNumber.LDA, 0xE5, (byte)OpCodeNumber.BIT, 0x5A], 5, 0xE5, InitialStatus | (byte)StatusFlag.Overflow },
-        { [(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeNumber.BIT, 0], 5, 0xFF, InitialStatus | (byte)StatusFlag.Zero },
-        { [(byte)OpCodeNumber.LDA, 0, (byte)OpCodeNumber.BIT, 0xFF], 5, 0, InitialStatus | (byte)StatusFlag.Zero },
-        { [(byte)OpCodeNumber.LDA, 0x85, (byte)OpCodeNumber.LDX, 0, (byte)OpCodeNumber.BIT, 0xF4], 7, 0x85, InitialStatus | (byte)StatusFlag.Negative },
-        { [(byte)OpCodeNumber.LDA, 0x33, (byte)OpCodeNumber.BIT, 0x21], 5, 0x33, InitialStatus }
-    };
-
     public static readonly TheoryData<byte[], int, byte, byte> LdyNumData = new()
     {
         { [(byte)OpCodeNumber.LDY, 0], 2, 0, InitialStatus | (byte)StatusFlag.Zero },
@@ -2320,13 +2302,13 @@ public class Emulator6502Tests
     private static readonly byte[] JsrTestCode = [(byte)OpCodeAbsolute.JSR, 0x14, 0xF0];
     private const int JsrTestCycles = 6;
 
-    private static readonly byte[] BitAbsRam = [0x5A, 0, 0xFF, 0xF4, 0x21];
+    private static readonly byte[] BitAbsRam = [0x5A, 0, 0x8F, 0x84, 0x21];
 
     public static readonly TheoryData<byte[], int, byte, byte> BitAbsData = new()
     {
         { [(byte)OpCodeNumber.LDA, 0xE5, (byte)OpCodeAbsolute.BIT, 0, 2], 6, 0xE5, InitialStatus | (byte)StatusFlag.Overflow },
         { [(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeAbsolute.BIT, 1, 2], 6, 0xFF, InitialStatus | (byte)StatusFlag.Zero },
-        { [(byte)OpCodeNumber.LDA, 0, (byte)OpCodeAbsolute.BIT, 2, 2], 6, 0, InitialStatus | (byte)StatusFlag.Zero },
+        { [(byte)OpCodeNumber.LDA, 0, (byte)OpCodeAbsolute.BIT, 2, 2], 6, 0, InitialStatus | (byte)StatusFlag.Negative | (byte)StatusFlag.Zero },
         { [(byte)OpCodeNumber.LDA, 0x85, (byte)OpCodeNumber.LDX, 0, (byte)OpCodeAbsolute.BIT, 3, 2], 8, 0x85, InitialStatus | (byte)StatusFlag.Negative },
         { [(byte)OpCodeNumber.LDA, 0x33, (byte)OpCodeAbsolute.BIT, 4, 2], 6, 0x33, InitialStatus }
     };
@@ -2541,13 +2523,13 @@ public class Emulator6502Tests
         { [(byte)OpCodeZeroPage.ASL, 3], 5, 3, 0x40, InitialStatus }
     };
 
-    private static readonly byte[] BitZerRam = [0x5A, 0, 0xFF, 0xF4, 0x21];
+    private static readonly byte[] BitZerRam = [0x5A, 0, 0x8F, 0x84, 0x21];
 
     public static readonly TheoryData<byte[], int, byte, byte> BitZerData = new()
     {
         { [(byte)OpCodeNumber.LDA, 0xE5, (byte)OpCodeZeroPage.BIT, 0], 5, 0xE5, InitialStatus | (byte)StatusFlag.Overflow },
         { [(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeZeroPage.BIT, 1], 5, 0xFF, InitialStatus | (byte)StatusFlag.Zero },
-        { [(byte)OpCodeNumber.LDA, 0, (byte)OpCodeZeroPage.BIT, 2], 5, 0, InitialStatus | (byte)StatusFlag.Zero },
+        { [(byte)OpCodeNumber.LDA, 0, (byte)OpCodeZeroPage.BIT, 2], 5, 0, InitialStatus | (byte)StatusFlag.Negative | (byte)StatusFlag.Zero },
         { [(byte)OpCodeNumber.LDA, 0x85, (byte)OpCodeNumber.LDX, 0, (byte)OpCodeZeroPage.BIT, 3], 7, 0x85, InitialStatus | (byte)StatusFlag.Negative },
         { [(byte)OpCodeNumber.LDA, 0x33, (byte)OpCodeZeroPage.BIT, 4], 5, 0x33, InitialStatus }
     };
