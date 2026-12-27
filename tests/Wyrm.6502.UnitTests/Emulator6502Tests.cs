@@ -1680,9 +1680,105 @@ public class Emulator6502Tests
         registers.ProgramCounter.ShouldBe((ushort)(ResetAddress + 1));
     }
 
-    // TODO: NonMaskableInterrupt
+    [Fact]
+    public void NonMaskableInterrupt_False_Should_Trigger_NMI()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP], 3);
+        _emulator.NonMaskableInterrupt = false;
+        ContinueTest(2);
+        _emulator.NonMaskableInterrupt = true;
+        ContinueTest(7);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(NmiAddress);
+        registers.StackPointer.ShouldBe((byte)(InitialStackPointer - 3));
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+        _stack[InitialStackPointer].ShouldBe((byte)((ResetAddress + 2) >> 8));
+        _stack[InitialStackPointer - 1].ShouldBe((byte)((ResetAddress + 2) & 0xFF));
+        _stack[InitialStackPointer - 2].ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+    }
+
+    [Fact]
+    public void NonMaskableInterrupt_False_Should_Not_Trigger_NMI_Again_If_Still_False()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP, .. Enumerable.Range(1, 509).Select(i => (byte)i), (byte)OpCodeImplied.RTI], 3);
+        _emulator.NonMaskableInterrupt = false;
+        ContinueTest(17);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe((ushort)(ResetAddress + 3));
+        registers.StackPointer.ShouldBe(InitialStackPointer);
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+    }
+
+    [Fact]
+    public void NonMaskableInterrupt_False_Should_Trigger_NMI_Again_After_Return()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.CLI, .. Enumerable.Range(1, 509).Select(i => (byte)i), (byte)OpCodeImplied.RTI], 3);
+        _emulator.NonMaskableInterrupt = false;
+        ContinueTest(2);
+        _emulator.NonMaskableInterrupt = true;
+        ContinueTest(14);
+        _emulator.NonMaskableInterrupt = false;
+        ContinueTest(9);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(NmiAddress);
+        registers.StackPointer.ShouldBe((byte)(InitialStackPointer - 3));
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+        _stack[InitialStackPointer].ShouldBe((byte)((ResetAddress + 3) >> 8));
+        _stack[InitialStackPointer - 1].ShouldBe((byte)((ResetAddress + 3) & 0xFF));
+        _stack[InitialStackPointer - 2].ShouldBe((byte)((byte)StatusFlag.Unused | (byte)StatusFlag.DecimalMode));
+    }
 
     // TODO: Interrupt
+
+    [Fact]
+    public void Interrupt_False_Should_Trigger_IRQ()
+    {
+        RunTest([(byte)OpCodeImplied.CLI, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP], 3);
+        _emulator.Interrupt = false;
+        ContinueTest(2);
+        _emulator.Interrupt = true;
+        ContinueTest(6);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(IrqAddress);
+        registers.StackPointer.ShouldBe((byte)(InitialStackPointer - 3));
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+        _stack[InitialStackPointer].ShouldBe((byte)((ResetAddress + 2) >> 8));
+        _stack[InitialStackPointer - 1].ShouldBe((byte)((ResetAddress + 2) & 0xFF));
+        _stack[InitialStackPointer - 2].ShouldBe((byte)((byte)StatusFlag.Unused | (byte)StatusFlag.DecimalMode));
+    }
+
+    [Fact]
+    public void Interrupt_False_Should_Trigger_IRQ_Again_If_Still_False()
+    {
+        RunTest([(byte)OpCodeImplied.CLI, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP, .. Enumerable.Range(1, 253).Select(i => (byte)i), (byte)OpCodeImplied.RTI], 3);
+        _emulator.Interrupt = false;
+        ContinueTest(21);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe(IrqAddress);
+        registers.StackPointer.ShouldBe((byte)(InitialStackPointer - 3));
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+        _stack[InitialStackPointer].ShouldBe((byte)((ResetAddress + 2) >> 8));
+        _stack[InitialStackPointer - 1].ShouldBe((byte)((ResetAddress + 2) & 0xFF));
+        _stack[InitialStackPointer - 2].ShouldBe((byte)((byte)StatusFlag.Unused | (byte)StatusFlag.DecimalMode));
+    }
+
+    [Fact]
+    public void Interrupt_False_Should_Not_Trigger_IRQ_If_Disabled()
+    {
+        RunTest([(byte)OpCodeImplied.NOP, (byte)OpCodeImplied.SED, (byte)OpCodeImplied.NOP], 3);
+        _emulator.Interrupt = false;
+        ContinueTest(3);
+
+        var registers = (IRegisters)_emulator;
+        registers.ProgramCounter.ShouldBe((ushort)(ResetAddress + 3));
+        registers.StackPointer.ShouldBe(InitialStackPointer);
+        registers.StatusRegister.ShouldBe((byte)(InitialStatus | (byte)StatusFlag.DecimalMode));
+    }
 
     [Fact]
     public void Ready_False_Should_Cause_Reset_To_Replay()
@@ -1789,7 +1885,7 @@ public class Emulator6502Tests
     #region Test Data
 
     private const ushort ResetAddress = 0xF010;
-    private const ushort NmiAddress = 0xF120;
+    private const ushort NmiAddress = 0xF210;
     private const ushort IrqAddress = 0xF110;
     private const byte InitialStackPointer = 0xFD;
 

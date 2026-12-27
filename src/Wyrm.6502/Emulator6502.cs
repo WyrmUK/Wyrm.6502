@@ -12,14 +12,14 @@ namespace Wyrm._6502;
 public partial class Emulator6502 : IEmulator6502, IRegisters
 {
     private static readonly OpCodeDetails ResetOpCodeDetails = new(OpCode.RES, AddressingMode.Implied, [Cycle.Load0, Cycle.SetAccumulator, Cycle.SetXRegister, Cycle.SetYRegister, Cycle.LoadFD, Cycle.SetStackPointer, Cycle.SetStatusRegisterInitial, Cycle.LoadResetVector]);
-    private static readonly OpCodeDetails NmiOpCodeDetails = new(OpCode.NMI, AddressingMode.Implied, [Cycle.PushProgramCounter, Cycle.Dec2StackPointer, Cycle.SetStatusRegisterWithInterruptDisable, Cycle.PushStatusRegisterForInterrupt, Cycle.DecStackPointer, Cycle.Nop, Cycle.Nop, Cycle.LoadNMIVector]);
-    private static readonly OpCodeDetails IrqOpCodeDetails = new(OpCode.IRQ, AddressingMode.Implied, [Cycle.PushProgramCounter, Cycle.Dec2StackPointer, Cycle.SetStatusRegisterWithInterruptDisable, Cycle.PushStatusRegisterForInterrupt, Cycle.DecStackPointer, Cycle.Nop, Cycle.LoadIRQVector]);
+    private static readonly OpCodeDetails NmiOpCodeDetails = new(OpCode.NMI, AddressingMode.Implied, [Cycle.PushProgramCounter, Cycle.Dec2StackPointer, Cycle.PushStatusRegisterForInterrupt, Cycle.DecStackPointer, Cycle.SetStatusRegisterWithInterruptDisable, Cycle.Nop, Cycle.Nop, Cycle.LoadNMIVector]);
+    private static readonly OpCodeDetails IrqOpCodeDetails = new(OpCode.IRQ, AddressingMode.Implied, [Cycle.PushProgramCounter, Cycle.Dec2StackPointer, Cycle.PushStatusRegisterForInterrupt, Cycle.DecStackPointer, Cycle.SetStatusRegisterWithInterruptDisable, Cycle.Nop, Cycle.LoadIRQVector]);
 
     private byte _cycle = (byte)(ResetOpCodeDetails.Cycles.Length - 1);
     private OpCodeDetails _opCode = ResetOpCodeDetails;
     private readonly byte[] _operand = new byte[2];
-    private Latch _nmiLatch = new();
-    private Latch _irqLatch = new();
+    private readonly Latch _nmiLatch = new();
+    private readonly Latch _irqLatch = new();
 
     /// <inheritdoc/>
     public byte Accumulator { get; private set; }
