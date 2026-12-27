@@ -15,7 +15,7 @@ internal static class OpCodeLookup
         { (byte)OpCodeImplied.PHA, new OpCodeDetails(OpCode.PHA, AddressingMode.Implied, [Cycle.GetAccumulator, Cycle.Push, Cycle.DecStackPointer]) },
         { (byte)OpCodeImplied.CLI, new OpCodeDetails(OpCode.CLI, AddressingMode.Implied, [Cycle.GetStatusRegisterWithNoInterruptDisable, Cycle.SetStatusRegister]) },
         { (byte)OpCodeImplied.RTS, new OpCodeDetails(OpCode.RTS, AddressingMode.Implied, [Cycle.Inc2StackPointer, Cycle.Pull2, Cycle.Nop, Cycle.SetProgramCounterLo, Cycle.SetProgramCounterHi, Cycle.IncProgramCounter]) },
-        { (byte)OpCodeImplied.PLA, new OpCodeDetails(OpCode.PLA, AddressingMode.Implied, [Cycle.IncStackPointer, Cycle.Pull, Cycle.Nop, Cycle.SetAccumulator]) },
+        { (byte)OpCodeImplied.PLA, new OpCodeDetails(OpCode.PLA, AddressingMode.Implied, [Cycle.IncStackPointer, Cycle.Pull, Cycle.Nop, Cycle.SetAccumulatorWithFlags]) },
         { (byte)OpCodeImplied.SEI, new OpCodeDetails(OpCode.SEI, AddressingMode.Implied, [Cycle.GetStatusRegisterWithInterruptDisable, Cycle.SetStatusRegister]) },
         { (byte)OpCodeImplied.DEY, new OpCodeDetails(OpCode.DEY, AddressingMode.Implied, [Cycle.DecYRegister, Cycle.SetNZFlags]) },
         { (byte)OpCodeImplied.TXA, new OpCodeDetails(OpCode.TXA, AddressingMode.Implied, [Cycle.GetXRegister, Cycle.SetAccumulatorWithFlags]) },

@@ -1,6 +1,5 @@
 ﻿using Shouldly;
 using Wyrm._6502.Constants;
-using Wyrm._6502.Models;
 
 namespace Wyrm._6502.UnitTests.Constants;
 

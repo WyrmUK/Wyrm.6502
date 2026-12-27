@@ -118,14 +118,16 @@ public class Emulator6502Tests
         registers.ProgramCounter.ShouldBe((ushort)(ResetAddress + 3));
     }
 
-    [Fact]
-    public void Pla_Should_Pull_Accumulator()
+    [Theory]
+    [MemberData(nameof(PlaData))]
+    public void Pla_Should_Pull_Accumulator_With_NZ(byte[] code, int cycles, byte accumulator, byte stackPointer, byte statusRegister)
     {
-        RunTest(PlaTestCode, PlaTestCycles);
+        RunTest(code, cycles);
 
         var registers = (IRegisters)_emulator;
-        registers.StackPointer.ShouldBe(InitialStackPointer);
-        registers.Accumulator.ShouldBe((byte)0x01);
+        registers.Accumulator.ShouldBe(accumulator);
+        registers.StackPointer.ShouldBe(stackPointer);
+        registers.StatusRegister.ShouldBe(statusRegister);
     }
 
     [Fact]
@@ -2043,8 +2045,12 @@ public class Emulator6502Tests
     private static readonly byte[] RtsTestCode = [(byte)OpCodeAbsolute.JSR, 0x14, 0xF0, (byte)OpCodeImplied.NOP, (byte)OpCodeImplied.NOP, (byte)OpCodeImplied.RTS];
     private const int RtsTestCycles = 14;
 
-    private static readonly byte[] PlaTestCode = [(byte)OpCodeNumber.LDA, 0x01, (byte)OpCodeImplied.PHA, (byte)OpCodeNumber.LDA, 0x00, (byte)OpCodeImplied.PLA];
-    private const int PlaTestCycles = 11;
+    public static readonly TheoryData<byte[], int, byte, byte, byte> PlaData = new()
+    {
+        { [(byte)OpCodeNumber.LDA, 0x01, (byte)OpCodeImplied.PHA, (byte)OpCodeNumber.LDA, 0, (byte)OpCodeImplied.PLA], 11, 1, InitialStackPointer, InitialStatus },
+        { [(byte)OpCodeImplied.PHA, (byte)OpCodeNumber.LDA, 0x01, (byte)OpCodeImplied.PLA], 9, 0, InitialStackPointer, InitialStatus | (byte)StatusFlag.Zero },
+        { [(byte)OpCodeNumber.LDA, 0xFF, (byte)OpCodeImplied.PHA, (byte)OpCodeNumber.LDA, 0, (byte)OpCodeImplied.PLA], 11, 0xFF, InitialStackPointer, InitialStatus | (byte)StatusFlag.Negative }
+    };
 
     private static readonly byte[] SeiTestCode = [(byte)OpCodeImplied.CLI, (byte)OpCodeImplied.SEI];
     private const int SeiTestCycles = 4;
