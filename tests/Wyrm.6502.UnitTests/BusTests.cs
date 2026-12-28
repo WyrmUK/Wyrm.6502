@@ -122,12 +122,69 @@ public class BusTests
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
     }
 
+    [Fact]
+    public void Dispose_Should_Unbind_Events()
+    {
+        Bus.Dispose();
+        Bus.PerformCpuCycle();
+        _controlDevice1.ToggleReset();
+        _controlDevice1.ToggleNonMaskableInterrupt();
+        _controlDevice1.ToggleInterrupt();
+        _controlDevice1.ToggleReady();
+
+        _trigger1.ShouldBeFalse();
+        _trigger2.ShouldBeFalse();
+        _synchronise.ShouldBeFalse();
+        _emulator.Reset.ShouldBeTrue();
+        _emulator.NonMaskableInterrupt.ShouldBeTrue();
+        _emulator.Interrupt.ShouldBeTrue();
+        _emulator.Ready.ShouldBeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(ToggleData))]
+    public void ResetEvent_Should_Set_Reset(bool toggle1, bool? toggle2, bool expected)
+    {
+        ControlTest(toggle1, toggle2, c => c.ToggleReset());
+
+        _emulator.Reset.ShouldBe(expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(ToggleData))]
+    public void NonMaskableInterruptEvent_Should_Set_NonMaskableInterrupt(bool toggle1, bool? toggle2, bool expected)
+    {
+        ControlTest(toggle1, toggle2, c => c.ToggleNonMaskableInterrupt());
+
+        _emulator.NonMaskableInterrupt.ShouldBe(expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(ToggleData))]
+    public void InterruptEvent_Should_Set_Interrupt(bool toggle1, bool? toggle2, bool expected)
+    {
+        ControlTest(toggle1, toggle2, c => c.ToggleInterrupt());
+
+        _emulator.Interrupt.ShouldBe(expected);
+    }
+
+    [Theory]
+    [MemberData(nameof(ToggleData))]
+    public void ReadyEvent_Should_Set_Ready(bool toggle1, bool? toggle2, bool expected)
+    {
+        ControlTest(toggle1, toggle2, c => c.ToggleReady());
+
+        _emulator.Ready.ShouldBe(expected);
+    }
+
     #region Test Data
 
-    private readonly Emulator _emulator = new();
+    private readonly FakeEmulator _emulator = new();
     private readonly Mock<IDevice> _moqDevice1 = new();
     private readonly Mock<IDevice> _moqDevice2 = new();
     private readonly Mock<IDevice> _moqDevice3 = new();
+    private readonly FakeController _controlDevice1 = new();
+    private readonly FakeController _controlDevice2 = new();
 
     private bool _trigger1;
     private bool _trigger2;
@@ -138,7 +195,7 @@ public class BusTests
     public BusTests()
     {
         InitialiseMocks();
-        Bus = new(_emulator, [_moqDevice1.Object, _moqDevice2.Object, _moqDevice3.Object]);
+        Bus = new(_emulator, [_moqDevice1.Object, _moqDevice2.Object, _moqDevice3.Object, _controlDevice1, _controlDevice2]);
     }
 
     private void InitialiseMocks()
@@ -187,11 +244,38 @@ public class BusTests
             .Returns(value3);
     }
 
+    public static readonly TheoryData<bool, bool?, bool> ToggleData = new()
+    {
+        { false, null, false },
+        { true, null, true },
+        { false, false, false },
+        { true, false, false },
+        { false, true, false },
+        { true, true, true }
+    };
+
+    private void ControlTest(bool toggle1, bool? toggle2, Action<FakeController> toggle)
+    {
+        toggle(_controlDevice1);
+        if (toggle2.HasValue)
+        {
+            toggle(_controlDevice2);
+            if (toggle2.Value)
+            {
+                toggle(_controlDevice2);
+            }
+        }
+        if (toggle1)
+        {
+            toggle(_controlDevice1);
+        }
+    }
+
     #endregion
 
     #region Test Class
 
-    private class Emulator : IEmulator6502
+    private class FakeEmulator : IEmulator6502
     {
         public int CpuCycles { get; private set; }
 
@@ -209,12 +293,12 @@ public class BusTests
         public event ReadCallback Read = null!;
         public event WriteCallback Write = null!;
 
-        #region Unused
+        public bool Reset { get; set; } = true;
+        public bool NonMaskableInterrupt { get; set; } = true;
+        public bool Interrupt { get; set; } = true;
+        public bool Ready { get; set; } = true;
 
-        public bool Reset { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public bool NonMaskableInterrupt { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public bool Interrupt { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public bool Ready { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
+        #region Unused
 
         public IRegisters Registers => throw new NotImplementedException();
 
@@ -230,6 +314,27 @@ public class BusTests
         }
 
         #endregion
+    }
+
+    private class FakeController : ControlDevice
+    {
+        public override ushort AddressStart => 0;
+
+        public override ushort Size => 0;
+
+        public override byte Read(ushort address) => 0;
+
+        public override void Write(ushort address, byte value)
+        {
+        }
+
+        public void ToggleReset() => Reset = !Reset;
+
+        public void ToggleNonMaskableInterrupt() => NonMaskableInterrupt = !NonMaskableInterrupt;
+
+        public void ToggleInterrupt() => Interrupt = !Interrupt;
+
+        public void ToggleReady() => Ready = !Ready;
     }
 
     #endregion

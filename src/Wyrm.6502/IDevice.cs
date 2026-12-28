@@ -25,4 +25,11 @@ public interface IDevice
     /// <param name="address">The address to write to.</param>
     /// <param name="value">The value to write.</param>
     void Write(ushort address, byte value);
+
+    /* TODO:
+     * Reset => false to reset
+     * NonMaskableInterrupt => to false to trigger
+     * Interrupt => false to trigger
+     * Ready => false to pause
+    */
 }
