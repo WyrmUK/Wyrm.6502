@@ -5,6 +5,7 @@
 /// </summary>
 public class Bus : IBus
 {
+    private readonly IEmulator6502 _emulator6502;
     private readonly Dictionary<ushort, IList<IDevice>> _pages = [];
 
     /// <summary>
@@ -14,8 +15,9 @@ public class Bus : IBus
     /// <param name="devices">An <see cref="IEnumerable{T}"/> of <see cref="IDevice"/> instances.</param>
     public Bus(IEmulator6502 _6502, IEnumerable<IDevice> devices)
     {
-        _6502.Read += _6502_Read;
-        _6502.Write += _6502_Write;
+        _emulator6502 = _6502;
+        _emulator6502.Read += _6502_Read;
+        _emulator6502.Write += _6502_Write;
         SetDevices(devices);
     }
 
@@ -28,12 +30,28 @@ public class Bus : IBus
                 _pages.TryAdd(page, []);
                 _pages[page].Add(device);
             }
+            if (device is ITrigger1 trigger1)
+            {
+                _emulator6502.Trigger1 += trigger1.Trigger1;
+            }
+            if (device is ITrigger2 trigger2)
+            {
+                _emulator6502.Trigger2 += trigger2.Trigger2;
+            }
+            if (device is ISynchronise synchronise)
+            {
+                _emulator6502.Synchronise += synchronise.Synchronise;
+            }
         }
     }
 
     private static IEnumerable<ushort> GetMemoryPages(IDevice device) =>
         Enumerable.Range(device.AddressStart >> 8, (device.Size >> 8) + ((device.Size & 0xFF) == 0 ? 0 : 1))
                   .Select(i => (ushort)(i << 8));
+
+    /// <inheritdoc/>
+    public void PerformCpuCycle() =>
+        _emulator6502.PerformCpuCycle();
 
     private byte _6502_Read(ushort address)
     {

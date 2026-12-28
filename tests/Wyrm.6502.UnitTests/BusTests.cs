@@ -7,6 +7,17 @@ namespace Wyrm._6502.UnitTests;
 public class BusTests
 {
     [Fact]
+    public void PerformCpuCycle_Should_Call_Emulator_And_Triggers()
+    {
+        Bus.PerformCpuCycle();
+
+        _emulator.CpuCycles.ShouldBe(1);
+        _trigger1.ShouldBeTrue();
+        _trigger2.ShouldBeTrue();
+        _synchronise.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Read_Should_Read_From_Device()
     {
         const ushort address = 0xF000;
@@ -56,11 +67,11 @@ public class BusTests
 
         _emulator.WriteData(address, value);
 
-        Mock.Get(_device1)
+        _moqDevice1
             .Verify(x => x.Write(address, value), Times.Once);
-        Mock.Get(_device2)
+        _moqDevice2
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device3)
+        _moqDevice3
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
     }
 
@@ -72,11 +83,11 @@ public class BusTests
 
         _emulator.WriteData(address, value);
 
-        Mock.Get(_device1)
+        _moqDevice1
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device2)
+        _moqDevice2
             .Verify(x => x.Write(address, value), Times.Once);
-        Mock.Get(_device3)
+        _moqDevice3
             .Verify(x => x.Write(address, value), Times.Once);
     }
 
@@ -88,11 +99,11 @@ public class BusTests
 
         _emulator.WriteData(address, value);
 
-        Mock.Get(_device1)
+        _moqDevice1
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device2)
+        _moqDevice2
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device3)
+        _moqDevice3
             .Verify(x => x.Write(address, value), Times.Once);
     }
 
@@ -103,65 +114,75 @@ public class BusTests
     {
         _emulator.WriteData(address, 0);
 
-        Mock.Get(_device1)
+        _moqDevice1
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device2)
+        _moqDevice2
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
-        Mock.Get(_device3)
+        _moqDevice3
             .Verify(x => x.Write(It.IsAny<ushort>(), It.IsAny<byte>()), Times.Never);
     }
 
     #region Test Data
 
     private readonly Emulator _emulator = new();
-    private readonly IDevice _device1 = Mock.Of<IDevice>();
-    private readonly IDevice _device2 = Mock.Of<IDevice>();
-    private readonly IDevice _device3 = Mock.Of<IDevice>();
+    private readonly Mock<IDevice> _moqDevice1 = new();
+    private readonly Mock<IDevice> _moqDevice2 = new();
+    private readonly Mock<IDevice> _moqDevice3 = new();
+
+    private bool _trigger1;
+    private bool _trigger2;
+    private bool _synchronise;
 
     private readonly Bus Bus;
 
     public BusTests()
     {
         InitialiseMocks();
-        Bus = new(_emulator, [_device1, _device2, _device3]);
+        Bus = new(_emulator, [_moqDevice1.Object, _moqDevice2.Object, _moqDevice3.Object]);
     }
 
     private void InitialiseMocks()
     {
-        var moq1 = Mock.Get(_device1);
-        moq1
+        _moqDevice1
             .Setup(x => x.AddressStart)
             .Returns(0xF000);
-        moq1
+        _moqDevice1
             .Setup(x => x.Size)
             .Returns(0x1000);
+        _moqDevice1.As<ISynchronise>()
+            .Setup(x => x.Synchronise())
+            .Callback(() => _synchronise = true);
 
-        var moq2 = Mock.Get(_device2);
-        moq2
+        _moqDevice2
             .Setup(x => x.AddressStart)
             .Returns(0x8000);
-        moq2
+        _moqDevice2
             .Setup(x => x.Size)
             .Returns(1);
+        _moqDevice2.As<ITrigger1>()
+            .Setup(x => x.Trigger1())
+            .Callback(() => _trigger1 = true);
 
-        var moq3 = Mock.Get(_device3);
-        moq3
+        _moqDevice3
             .Setup(x => x.AddressStart)
             .Returns(0x8000);
-        moq3
+        _moqDevice3
             .Setup(x => x.Size)
             .Returns(10);
+        _moqDevice3.As<ITrigger2>()
+            .Setup(x => x.Trigger2())
+            .Callback(() => _trigger2 = true);
     }
 
     private void SetupMocks(ushort address, byte value1, byte value2, byte value3)
     {
-        Mock.Get(_device1)
+        _moqDevice1
             .Setup(x => x.Read(address))
             .Returns(value1);
-        Mock.Get(_device2)
+        _moqDevice2
             .Setup(x => x.Read(address))
             .Returns(value2);
-        Mock.Get(_device3)
+        _moqDevice3
             .Setup(x => x.Read(address))
             .Returns(value3);
     }
@@ -172,6 +193,16 @@ public class BusTests
 
     private class Emulator : IEmulator6502
     {
+        public int CpuCycles { get; private set; }
+
+        public void PerformCpuCycle()
+        {
+            Trigger1?.Invoke();
+            Synchronise?.Invoke();
+            ++CpuCycles;
+            Trigger2?.Invoke();
+        }
+
         public byte ReadData(ushort address) => Read.Invoke(address);
         public void WriteData(ushort address, byte value) => Write.Invoke(address, value);
 
@@ -192,11 +223,6 @@ public class BusTests
         public event Callback? Trigger2;
         public event Callback? Synchronise;
 #pragma warning restore CS0067
-
-        public void PerformCpuCycle()
-        {
-            throw new NotImplementedException();
-        }
 
         public void SetOverflow()
         {
