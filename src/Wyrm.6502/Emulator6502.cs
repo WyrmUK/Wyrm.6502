@@ -9,7 +9,7 @@ namespace Wyrm._6502;
 /// Implements the IEmulator6502 and IRegisters interfaces.
 /// The Read and Write events must be consumed.
 /// </summary>
-public partial class Emulator6502 : IEmulator6502, IRegisters
+public sealed partial class Emulator6502 : IEmulator6502, IRegisters
 {
     private static readonly OpCodeDetails ResetOpCodeDetails = new(OpCode.RES, AddressingMode.Implied, [Cycle.Load0, Cycle.SetAccumulator, Cycle.SetXRegister, Cycle.SetYRegister, Cycle.LoadFD, Cycle.SetStackPointer, Cycle.SetStatusRegisterInitial, Cycle.LoadResetVector]);
     private static readonly OpCodeDetails NmiOpCodeDetails = new(OpCode.NMI, AddressingMode.Implied, [Cycle.PushProgramCounter, Cycle.Dec2StackPointer, Cycle.PushStatusRegisterForInterrupt, Cycle.DecStackPointer, Cycle.SetStatusRegisterWithInterruptDisable, Cycle.Nop, Cycle.Nop, Cycle.LoadNMIVector]);

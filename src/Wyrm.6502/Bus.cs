@@ -49,7 +49,7 @@ public class Bus : IBus, IDisposable
         (device.Size >> 8) + ((device.Size & 0xFF) == 0 ? 0 : 1);
 
     /// <inheritdoc/>
-    public void PerformCpuCycle() =>
+    public virtual void PerformCpuCycle() =>
         _emulator6502.PerformCpuCycle();
 
     private byte _6502_Read(ushort address)
